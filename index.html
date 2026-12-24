@@ -197,7 +197,8 @@ body{margin:0;background:var(--paper);color:var(--ink);font-family:'Mandali','No
     </div>
     <div class="card">
       <h2>3. కోడ్ నమోదు చేయండి</h2>
-      <label for="cd">ఎడ్మిన్ పంపిన కోడ్</label><input id="cd" maxlength="12" autocapitalize="characters" style="letter-spacing:3px;text-transform:uppercase">
+      <label for="cd">ఎడ్మిన్ పంపిన కోడ్</label><input id="cd" maxlength="40" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ఉదా: AB3CD7EF" style="letter-spacing:1px;text-transform:uppercase">
+      <p class="who" id="cdCount" style="text-align:left;margin:4px 0 0">కోడ్‌లో 8 అక్షరాలు ఉంటాయి (0, 1, O, I ఉండవు).</p>
       <button class="btn pri" id="cdBtn">యాప్‌లను తెరవండి</button>
       <div class="msg" id="cMsg"></div>
     </div>
@@ -640,9 +641,17 @@ $("reqBtn").onclick = async () => {
 };
 
 // ---------- కోడ్ ----------
+$("cd").addEventListener("input", () => {
+  const n = $("cd").value.toUpperCase().replace(/[^A-Z0-9]/g, "").length;
+  $("cdCount").textContent = n ? `${n} / 8 అక్షరాలు` + (n === 8 ? " ✔" : "") : "కోడ్‌లో 8 అక్షరాలు ఉంటాయి (0, 1, O, I ఉండవు).";
+});
 $("cdBtn").onclick = async () => {
-  const code = $("cd").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
-  if (code.length < 6) return say("cMsg", "కోడ్ సరిగా రాయండి.");
+  const raw = $("cd").value.toUpperCase();
+  const m = raw.match(/[A-HJ-NP-Z2-9]{8}/);
+  const code = m ? m[0] : raw.replace(/[^A-Z0-9]/g, "");
+  if (code.length !== 8) return say("cMsg", `కోడ్‌లో 8 అక్షరాలు ఉండాలి – మీరు ${code.length} మాత్రమే రాశారు. WhatsApp లో వచ్చిన కోడ్‌ను మళ్ళీ చూసి పూర్తిగా రాయండి (లేదా కాపీ చేసి పేస్ట్ చేయండి).`);
+  if (/[01OI]/.test(code)) return say("cMsg", "కోడ్‌లో 0, 1, O, I అక్షరాలు ఉండవు. WhatsApp లో వచ్చిన కోడ్‌ను జాగ్రత్తగా మళ్ళీ చూడండి.");
+  $("cd").value = code;
   $("cdBtn").disabled = true;
   try {
     await setDoc(doc(db, "access", auth.currentUser.uid), { code, at: serverTimestamp() });
