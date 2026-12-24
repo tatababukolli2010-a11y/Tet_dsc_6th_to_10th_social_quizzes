@@ -193,6 +193,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font-family:'Mandali','No
       <label for="utr">UTR / Transaction ID</label><input id="utr" maxlength="35">
       <button class="btn gold" id="reqBtn">వివరాలు పంపండి</button>
       <div class="msg" id="rMsg"></div>
+      <a class="btn wa hidden" id="waSend" style="color:#fff;border-color:#1F8F4E;background:#1F8F4E;font-size:19px" target="_blank" rel="noopener">📲 WhatsApp లో ఎడ్మిన్‌కు పంపండి (తప్పనిసరి)</a>
     </div>
     <div class="card">
       <h2>3. కోడ్ నమోదు చేయండి</h2>
@@ -606,12 +607,20 @@ onAuthStateChanged(auth, async user => {
       const d = p.data();
       $("nm").value = d.name || ""; $("ph").value = d.phone || ""; $("utr").value = d.utr || "";
       if (d.code) { say("rMsg", "మీ చెల్లింపు నిర్ధారించబడింది. ఎడ్మిన్ పంపిన కోడ్‌ను కింద నమోదు చేయండి.", "ok"); $("reqBtn").disabled = true; }
-      else say("rMsg", "మీ వివరాలు అందాయి. ఎడ్మిన్ పరిశీలించి కోడ్ పంపుతారు.", "info");
+      else {
+        say("rMsg", "మీ వివరాలు అందాయి. ఎడ్మిన్ పరిశీలించి కోడ్ పంపుతారు. WhatsApp లో పంపకపోతే కింది బటన్ నొక్కండి.", "info");
+        const wa = waReq(d.name || "", d.phone || "", d.utr || "", d.email || ""); if (wa) { $("waSend").href = wa; $("waSend").classList.remove("hidden"); }
+      }
     }
   } catch (e) {}
 });
 
 // ---------- చెల్లింపు వివరాలు ----------
+function waReq(name, phone, utr, email) {
+  if (!ADMIN_WHATSAPP) return "";
+  const t = `నమస్తే సార్, TET & DSC క్విజ్ యాప్ కోసం ₹${PRICE} చెల్లించాను.\n\nపేరు: ${name}\nఫోన్: ${phone}\nUTR: ${utr}\nఈమెయిల్: ${email}\n\nదయచేసి నా కోడ్ పంపండి.`;
+  return "https://wa.me/" + ADMIN_WHATSAPP + "?text=" + encodeURIComponent(t);
+}
 $("reqBtn").onclick = async () => {
   const name = $("nm").value.trim(), phone = $("ph").value.replace(/\s+/g,""), utr = $("utr").value.trim();
   if (name.length < 2) return say("rMsg", "మీ పేరు రాయండి.");
@@ -620,7 +629,12 @@ $("reqBtn").onclick = async () => {
   $("reqBtn").disabled = true;
   try {
     await setDoc(doc(db, "payments", auth.currentUser.uid), { name, phone, utr, email: auth.currentUser.email || "", status: "pending", createdAt: serverTimestamp() });
-    say("rMsg", "వివరాలు పంపబడ్డాయి. ఎడ్మిన్ పరిశీలించి WhatsApp లో కోడ్ పంపుతారు.", "ok");
+    const wa = waReq(name, phone, utr, auth.currentUser.email || "");
+    if (wa) {
+      $("waSend").href = wa; $("waSend").classList.remove("hidden");
+      say("rMsg", "వివరాలు సేవ్ అయ్యాయి ✔ ఇప్పుడు WhatsApp తెరుచుకుంటుంది – అక్కడ Send నొక్కండి. తెరుచుకోకపోతే కింది ఆకుపచ్చ బటన్ నొక్కండి.", "ok");
+      setTimeout(() => { location.href = wa; }, 900);
+    } else say("rMsg", "వివరాలు పంపబడ్డాయి. ఎడ్మిన్ పరిశీలించి WhatsApp లో కోడ్ పంపుతారు.", "ok");
   } catch (e) { say("rMsg", errTe(e)); }
   $("reqBtn").disabled = false;
 };
